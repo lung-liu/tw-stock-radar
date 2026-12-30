@@ -623,13 +623,20 @@ def _analyse_core(code: str, df_raw: pd.DataFrame, drop_last: bool) -> dict | No
     # 【定位】此為排行榜/訊號用的「快速純技術動能排名」(全市場逐檔要快)；個股詳情的
     #   多面向「個股健診」(技術+籌碼+基本面+估值、連續計分)在 health.py，兩者分工不同：
     #   強弱分=掃全場找相對強勢，健診=單檔深度體檢。刻意分開，非重複。
-    st_up = (st_today == "UP")
-    adx_norm = min((adx or 0) / 40.0, 1.0)
-    trend_s = (12.5 if st_up else 0.0) + 12.5 * adx_norm
-    pos_s = 25.0 * min(max(pctb if pctb is not None else 0.5, 0.0), 1.0)
-    mom_s = 25.0 * ((rsi or 50.0) / 100.0)
-    vol_s = 25.0 * min(max(((relvol or 1.0) - 0.5) / 1.5, 0.0), 1.0)
-    score = round(max(0.0, min(100.0, trend_s + pos_s + mom_s + vol_s)), 1)
+    # 缺少任何必要指標時，不以中性預設值補分；避免缺資料股票取得虛高分數。
+    # 四維分數必須有完整 RSI / ADX / %B / 相對量，否則 score=None 並由看板標示資料不足。
+    score_inputs_ok = all(v is not None and np.isfinite(float(v))
+                          for v in (rsi, adx, pctb, relvol))
+    if score_inputs_ok:
+        st_up = (st_today == "UP")
+        adx_norm = min(max(float(adx) / 40.0, 0.0), 1.0)
+        trend_s = (12.5 if st_up else 0.0) + 12.5 * adx_norm
+        pos_s = 25.0 * min(max(float(pctb), 0.0), 1.0)
+        mom_s = 25.0 * min(max(float(rsi), 0.0), 100.0) / 100.0
+        vol_s = 25.0 * min(max((float(relvol) - 0.5) / 1.5, 0.0), 1.0)
+        score = round(max(0.0, min(100.0, trend_s + pos_s + mom_s + vol_s)), 1)
+    else:
+        score = None
 
     # ── 訊號判定(全在已收盤序列上) ──
     #   做多：SuperTrend 翻多 + RSI 健康 + 非漲跌停。量能達標→firm；不足→候選(進 watch)。
