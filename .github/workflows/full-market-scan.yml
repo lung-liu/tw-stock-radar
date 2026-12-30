@@ -5,6 +5,13 @@ on:
   push:
     paths:
       - ".github/workflows/full-market-scan.yml"
+      - "scan.py"
+      - "universe.py"
+      - "twse_price.py"
+      - "chips.py"
+      - "margin.py"
+      - "tdcc.py"
+      - "requirements.txt"
 
 permissions:
   contents: read
